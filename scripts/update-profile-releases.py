@@ -1,10 +1,11 @@
 import json
+import os
 from datetime import date
 from pathlib import Path
 from urllib.request import Request, urlopen
 
 
-RELEASES_URL = "https://api.github.com/repos/echoquestio/releases/releases?per_page=100"
+RELEASES_URL = "https://api.github.com/repos/echoquestio/releases/releases"
 PROFILE = Path(__file__).resolve().parents[1] / "profile" / "README.md"
 START = "<!-- release-notes:start -->"
 END = "<!-- release-notes:end -->"
@@ -19,10 +20,19 @@ def render_release(release):
     return f"{heading}\n\n{description}" if description else heading
 
 
-def update_profile():
-    request = Request(RELEASES_URL, headers={"Accept": "application/vnd.github+json"})
+def read_release_data(url):
+    request = Request(url, headers={"Accept": "application/vnd.github+json"})
     with urlopen(request, timeout=20) as response:
-        releases = json.load(response)
+        return json.load(response)
+
+
+def update_profile():
+    releases = read_release_data(f"{RELEASES_URL}?per_page=100")
+    published_identifier = os.environ.get("ECHOQUEST_PUBLISHED_RELEASE_IDENTIFIER")
+    if published_identifier:
+        release_identifier = int(published_identifier)
+        if all(release["id"] != release_identifier for release in releases):
+            releases.append(read_release_data(f"{RELEASES_URL}/{release_identifier}"))
 
     published_releases = (
         release
