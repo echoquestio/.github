@@ -5,11 +5,14 @@ on:
     branches: [main]
     paths:
       - .github/workflows/update-profile-releases.yml
-      - scripts/publish-profile-releases.sh
       - scripts/update-profile-releases.py
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
+    inputs:
+      release_identifier:
+        description: ID of the newly published release
+        type: string
 
 permissions:
   contents: write
@@ -23,5 +26,17 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Update and publish releases in the profile README
-        run: bash scripts/publish-profile-releases.sh
+      - name: Update releases in the profile README
+        env:
+          ECHOQUEST_PUBLISHED_RELEASE_IDENTIFIER: ${{ inputs.release_identifier }}
+        run: python3 scripts/update-profile-releases.py
+      - name: Publish changes
+        run: |
+          if git diff --quiet -- profile/README.md; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- profile/README.md
+          git commit -m 'Update release notes on the organization profile'
+          git push
